@@ -34,7 +34,16 @@ jobs:
 
       - name: Make room for Unity
         if: steps.licence.outputs.ready
-        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          # Extra memory on disk, so Unity is not stopped for running out of memory (exit code 137)
+          sudo swapoff -a || true
+          sudo rm -f /mnt/swapfile /swapfile
+          sudo fallocate -l 12G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          free -h
 
       - uses: actions/checkout@v4
         if: steps.licence.outputs.ready
