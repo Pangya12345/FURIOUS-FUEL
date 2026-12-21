@@ -27015,7 +27015,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: 'OPEN HAND aims. FIST locks the target. PULL BACK for power. FIST again fires!
+  m_Text: 'OPEN HAND aims. FIST locks the target. PULL THE FIST BACK for power. OPEN THE HAND to fire!
 
     MOUSE: move to aim, click to lock, pull down, click to fire'
 --- !u!222 &257726269
@@ -142546,7 +142546,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: 'Move your open hand to aim. Make a fist: the target turns green and is locked. Open your hand, pull it back, away from the screen, and make a fist again to fire. The line in the picture turns green when you are ready.'
+  m_Text: 'Move your open hand to aim. Make a fist: the target turns green and is locked. Keep the fist and pull it back, away from the screen: the further, the harder the shot. Open your hand to fire. The line in the picture turns green when you are ready.'
 --- !u!222 &1407432803
 CanvasRenderer:
   m_ObjectHideFlags: 0

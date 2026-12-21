@@ -10,7 +10,17 @@ TrueTypeFontImporter:
   includeFontData: 1
   fontNames:
   - Lilita One
-  fallbackFontReferences: []
+  - FF Fallback Latin
+  - FF Fallback Thai
+  - FF Fallback JP
+  - FF Fallback SC
+  - FF Fallback KR
+  fallbackFontReferences:
+  - {fileID: 12800000, guid: be6b0944e94c422ba808a2b94d75b99c, type: 3}
+  - {fileID: 12800000, guid: 9f457fba034d4111ac44349b1e38add0, type: 3}
+  - {fileID: 12800000, guid: ccdc0462839844c188a74113c290227d, type: 3}
+  - {fileID: 12800000, guid: 71ce3e7fb765403ab67d65b23076919c, type: 3}
+  - {fileID: 12800000, guid: f04c02f99a504f03ae0de64ddae9a0c9, type: 3}
   customCharacters: 
   fontRenderingMode: 0
   ascentCalculationMode: 1

@@ -39,10 +39,20 @@ public class GameHUD : MonoBehaviour
         bannerText.gameObject.SetActive(false);
         tapText.gameObject.SetActive(false);
         RefreshLabels();
+        Localizer.Limit(hintText, 1500);
+        Loc.Changed += OnLanguage;
         if (!Application.isMobilePlatform) return;
         GetComponent<CanvasScaler>().referenceResolution = new Vector2(1600, 900); // everything a fifth larger on a small screen
-        hintText.text = "TAP the target to lock it. DRAG DOWN for power. LET GO to fire!";
-        GameModes.Instance.menuHint.text = "Tap a level";
+        hintText.text = Loc.T("TAP the target to lock it. DRAG DOWN for power. LET GO to fire!");
+        GameModes.Instance.menuHint.text = Loc.T("Tap a level");
+    }
+
+    void OnDestroy() => Loc.Changed -= OnLanguage;
+
+    void OnLanguage()
+    {
+        RefreshLabels();
+        SetWind(wind);
     }
 
     public void RegisterTarget() { targets++; RefreshLabels(); }
@@ -56,7 +66,7 @@ public class GameHUD : MonoBehaviour
         if (!StageClear) return;
         int saved = BirdsLeft;
         AddScore(saved * 500);
-        ShowBanner("STAGE CLEAR!" + (saved > 0 ? $"\n<size=58>{saved} {(saved == 1 ? "BIRD" : "BIRDS")} SAVED   +{saved * 500}</size>" : ""), new Color(1f, 0.86f, 0.3f));
+        ShowBanner(Loc.T("STAGE CLEAR!") + (saved > 0 ? "\n<size=58>" + Loc.F(saved == 1 ? "{0} BIRD SAVED   +{1}" : "{0} BIRDS SAVED   +{1}", saved, saved * 500) + "</size>" : ""), new Color(1f, 0.86f, 0.3f));
         AnimeCameraRig.Instance.SlowMotion(1.1f);
     }
 
@@ -70,11 +80,14 @@ public class GameHUD : MonoBehaviour
         bannerText.gameObject.SetActive(true);
     }
 
+    float wind;
+
     public void SetWind(float wind)
     {
+        this.wind = wind;
         windText.gameObject.SetActive(Mathf.Abs(wind) > 0.05f);
         string arrows = new string(wind < 0 ? '<' : '>', Mathf.Clamp(Mathf.CeilToInt(Mathf.Abs(wind)), 1, 4));
-        windText.text = $"WIND  {arrows}  " + Mathf.Abs(wind).ToString("0.0", CultureInfo.InvariantCulture); // same digits on every computer
+        windText.text = $"{Loc.T("WIND")}  {arrows}  " + Mathf.Abs(wind).ToString("0.0", CultureInfo.InvariantCulture); // same digits on every computer
     }
 
     public void OnLaunch(float power)
@@ -90,7 +103,7 @@ public class GameHUD : MonoBehaviour
         gauge.SetValue(pull, holding);
         powerText.text = Mathf.RoundToInt(pull * 100) + "%";
         powerText.color = Color.Lerp(Color.white, new Color(1f, 0.75f, 0.2f), pull);
-        inputText.text = webcam ? "HANDS" : Application.isMobilePlatform ? "TOUCH" : "MOUSE";
+        inputText.text = Loc.T(webcam ? "HANDS" : Application.isMobilePlatform ? "TOUCH" : "MOUSE");
         inputText.color = webcam ? new Color(0.45f, 1f, 0.6f) : new Color(1f, 0.9f, 0.6f);
     }
 
@@ -117,7 +130,7 @@ public class GameHUD : MonoBehaviour
         reticleRing.color = reticleCross.color = Color.Lerp(reticleRing.color, color, 1 - Mathf.Exp(-25f * Time.unscaledDeltaTime));
         lockText.enabled = locked;
         if (!locked) return;
-        lockText.text = !reaches ? "PULL BACK" : webcam ? "FIST TO FIRE!" : Application.isMobilePlatform ? "LET GO!" : "CLICK TO FIRE!";
+        lockText.text = Loc.T(!reaches ? "PULL BACK" : webcam ? "OPEN HAND TO FIRE!" : Application.isMobilePlatform ? "LET GO!" : "CLICK TO FIRE!");
         lockText.color = reaches ? Locked : Color.white;
         lockText.transform.localScale = Vector3.one / Mathf.Max(0.5f, reticle.localScale.x); // keeps its own size
     }
@@ -127,15 +140,15 @@ public class GameHUD : MonoBehaviour
     {
         if (tapText.gameObject.activeSelf != bird) tapText.gameObject.SetActive(bird);
         if (!bird) return;
-        tapText.text = $"FIST / CLICK:  {bird.powerName}!";
+        tapText.text = Loc.F("FIST / CLICK:  {0}!", Loc.T(bird.powerName));
         tapText.color = Color.Lerp(bird.color, Color.white, 0.4f);
         tapText.transform.localScale = Vector3.one * (1 + 0.06f * Mathf.Sin(Time.unscaledTime * 16f));
     }
 
     void RefreshLabels()
     {
-        targetText.text = $"<size=27>{GameModes.Instance.Current.enemy}</size>  {down}/{targets}";
-        birdText.text = $"BIRDS LEFT  {BirdsLeft}";
+        targetText.text = $"<size=27>{GameModes.Instance.Current.enemy}</size>  {down}/{targets}"; // the targets' names stay in English
+        birdText.text = Loc.F("BIRDS LEFT  {0}", BirdsLeft);
     }
 
     public void Popup(string message, Vector3 world, float power)

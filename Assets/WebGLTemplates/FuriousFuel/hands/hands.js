@@ -1,8 +1,8 @@
 // Turns the player's bare hand into the slingshot, inside the web page. Same rules as tracker/tracker.py:
 //   aim    move the open hand; the palm is the pointer
 //   lock   make a fist: the target stays where it is
-//   power  open the hand and pull it back: the further from the screen, the harder the shot
-//   fire   make a fist again (with next to no power this only unlocks the target)
+//   power  keep the fist and pull it back: the further from the screen, the harder the shot
+//   fire   open the hand (with next to no power this only unlocks the target)
 // The line of movement is red until the pull is strong enough to reach the target, then green.
 // The camera picture is only looked at here, in the player's own browser.
 "use strict";
@@ -13,8 +13,8 @@
   const READY_PULL = 0.62;  // the gold mark on the game's power gauge: from here on the bird reaches the target
   const PHONE = !!window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
   const FULL_PULL = PHONE ? 0.22 : 0.34; // metres from where the target was locked, away from the screen, for full power; a phone is held closer
-  const MIN_PULL = 0.15;    // less than this is not a shot: the second fist then unlocks the target
-  const BEFORE_FIST = 0.22; // seconds closing the hand takes, which also moves it: look back that far
+  const MIN_PULL = 0.15;    // less than this is not a shot: opening the hand then only unlocks the target
+  const BEFORE_FIST = 0.22; // seconds closing or opening the hand takes, which also moves it: look back that far
   const AHEAD = 0.045;      // seconds the aim runs ahead, to make up for the time a picture takes
   const TRAIL = 0.9;        // seconds the line of movement stays visible
   const VIEW_WIDTH = 448;
@@ -101,8 +101,7 @@
     /** Back to aiming. The game asks for this too, when a fist was meant for something else. */
     unlock() {
       this.locked = false;
-      this.opened = false;   // has the hand been open since the lock?
-      this.from = null;      // metres from the screen when the target was locked, for the open hand
+      this.from = null;      // metres from the screen when the target was locked
       this.lockedAt = null;  // where the palm was in the picture
     }
 
@@ -137,27 +136,24 @@
       this.palm = palmOf(hand);
       const before = this.recent.filter((r) => r[0] <= now - BEFORE_FIST).pop() || this.recent[0];
 
-      if (closed && !was) {
-        if (!this.locked) { // first fist: the target stays where the open hand last pointed
-          this.locked = true;
-          this.opened = false;
-          this.lockedAt = this.palm;
-          this.from = before ? before[3] : metres;
-          if (before) { o.aim_x = before[1]; o.aim_y = before[2]; }
-          o.pull_strength = 0;
-        } else { // second fist: the packet that fires carries the power from before the hand closed
-          o.pull_strength = before ? before[4] : 0;
-          if (o.pull_strength < MIN_PULL) o.pull_strength = 0;
-          this.unlock();
-        }
+      if (closed && !was && !this.locked) { // the fist: the target stays where the open hand last pointed
+        this.locked = true;
+        this.lockedAt = this.palm;
+        this.from = before ? before[3] : metres;
+        if (before) { o.aim_x = before[1]; o.aim_y = before[2]; }
+        o.pull_strength = 0;
+        this.recent = [];
+        return;
+      }
+      if (!closed && was && this.locked) { // the hand opens: the packet that fires carries the power from before it began to open
+        o.pull_strength = before ? before[4] : o.pull_strength;
+        if (o.pull_strength < MIN_PULL) o.pull_strength = 0;
+        this.unlock();
         this.recent = [];
         return;
       }
       if (this.locked) {
-        if (!closed) {
-          if (!this.opened) { this.opened = true; this.recent = []; }
-          if (open > OPEN) o.pull_strength = this.power(metres - this.from); // half closed: about to fire, so leave the power alone
-        } else o.pull_strength = 0; // the pull starts when the hand opens
+        if (open < (FIST + OPEN) / 2) o.pull_strength = this.power(metres - this.from); // half open: about to fire, so leave the power alone
       } else if (!closed) {
         this.setAim(this.palm, palmSize(hand, aspect), aspect, dt);
         o.pull_strength = 0;
@@ -174,7 +170,7 @@
       o.ready = o.tracked && this.locked && o.pull_strength >= (o.ready ? READY_PULL - 0.03 : READY_PULL); // no flicker at the edge
       const inside = this.palm && this.reach && this.center().every((c, i) => Math.abs(this.palm[i] - c) < this.reach[i] * 1.3);
       o.hint = !o.tracked ? "" : this.locked
-        ? this.grip.closed ? "LOCKED! OPEN YOUR HAND" : o.ready ? "READY! FIST TO FIRE" : "PULL YOUR HAND BACK"
+        ? o.ready ? "READY! OPEN YOUR HAND TO FIRE" : "PULL YOUR FIST BACK"
         : this.grip.closed ? "OPEN YOUR HAND TO AIM" : inside ? "MAKE A FIST TO LOCK" : "MOVE INTO THE FRAME";
     }
 

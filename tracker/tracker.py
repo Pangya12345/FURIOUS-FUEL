@@ -11,8 +11,8 @@ an unplugged camera is picked up again when it returns, and slow computers move 
 How to play:
     aim    move the open hand; the palm is the pointer
     lock   make a fist: the target stays where it is
-    power  open the hand and pull it back: the further from the screen, the harder the shot
-    fire   make a fist again (with next to no power this only unlocks the target)
+    power  keep the fist and pull it back: the further from the screen, the harder the shot
+    fire   open the hand (with next to no power this only unlocks the target)
 The line of movement in the picture is red until the pull is strong enough to reach the target, then green.
 The browser version follows the same rules: Assets/WebGLTemplates/FuriousFuel/hands/hands.js.
 
@@ -82,8 +82,8 @@ FIST, OPEN = 1.28, 1.5                # see openness(); in between, the hand kee
 LOST_GRACE, LOCKED_GRACE = 0.4, 1.2   # seconds the hand may be missing; longer once the target is locked
 READY_PULL = 0.62                     # the gold mark on the game's power gauge: from here on the bird reaches the target
 FULL_PULL = 0.34                      # metres from where the target was locked, away from the screen, for full power
-MIN_PULL = 0.15                       # less than this is not a shot: the second fist then unlocks the target
-BEFORE_FIST = 0.22                    # seconds closing the hand takes, which also moves it: look back that far
+MIN_PULL = 0.15                       # less than this is not a shot: opening the hand then only unlocks the target
+BEFORE_FIST = 0.22                    # seconds closing or opening the hand takes, which also moves it: look back that far
 AHEAD = 0.045                         # seconds the aim runs ahead, to make up for the time a picture takes
 TRAIL = 0.9                           # seconds the line of movement stays visible
 
@@ -244,8 +244,7 @@ class Sling:
     def unlock(self) -> None:
         """Back to aiming. The game asks for this too, when a fist was meant for something else."""
         self.locked = False
-        self.opened = False    # has the hand been open since the lock?
-        self.start = None      # metres from the screen when the target was locked, for the open hand
+        self.start = None      # metres from the screen when the target was locked
         self.locked_at = None  # where the palm was in the picture
 
     def update(self, found: HandSet, aspect: float, now: float, dt: float) -> dict:
@@ -281,27 +280,23 @@ class Sling:
         earlier = [r for r in self.recent if r[0] <= now - BEFORE_FIST]
         before = earlier[-1] if earlier else self.recent[0] if self.recent else None
 
-        if closed and not was:
-            if not self.locked:  # first fist: the target stays where the open hand last pointed
-                self.locked, self.opened, self.locked_at = True, False, self.palm
-                self.start = before[3] if before else metres
-                if before:
-                    o["aim_x"], o["aim_y"] = before[1], before[2]
-                o["pull_strength"] = 0.0
-            else:  # second fist: the packet that fires carries the power from before the hand closed
-                o["pull_strength"] = before[4] if before and before[4] >= MIN_PULL else 0.0
-                self.unlock()
+        if closed and not was and not self.locked:  # the fist: the target stays where the open hand last pointed
+            self.locked, self.locked_at = True, self.palm
+            self.start = before[3] if before else metres
+            if before:
+                o["aim_x"], o["aim_y"] = before[1], before[2]
+            o["pull_strength"] = 0.0
+            self.recent.clear()
+            return
+        if was and not closed and self.locked:  # the hand opens: the packet that fires carries the power from before it began to open
+            power = before[4] if before else o["pull_strength"]
+            o["pull_strength"] = power if power >= MIN_PULL else 0.0
+            self.unlock()
             self.recent.clear()
             return
         if self.locked:
-            if closed:
-                o["pull_strength"] = 0.0  # the pull starts when the hand opens
-            else:
-                if not self.opened:
-                    self.opened = True
-                    self.recent.clear()
-                if opened > OPEN:  # half closed: about to fire, so leave the power alone
-                    o["pull_strength"] = self._power(metres - self.start)
+            if opened < (FIST + OPEN) / 2:  # half open: about to fire, so leave the power alone
+                o["pull_strength"] = self._power(metres - self.start)
         elif not closed:
             self._set_aim(self.palm, palm_size(hand, scale), scale, dt)
             o["pull_strength"] = 0.0
@@ -318,7 +313,7 @@ class Sling:
         if not o["tracked"]:
             o["hint"] = ""
         elif self.locked:
-            o["hint"] = "LOCKED! OPEN YOUR HAND" if self.grip.closed else "READY! FIST TO FIRE" if o["ready"] else "PULL YOUR HAND BACK"
+            o["hint"] = "READY! OPEN YOUR HAND TO FIRE" if o["ready"] else "PULL YOUR FIST BACK"
         elif self.grip.closed:
             o["hint"] = "OPEN YOUR HAND TO AIM"
         elif self.palm is not None and self.reach is not None and bool(np.all(np.abs(self.palm - self.aim_center()) < self.reach * 1.3)):

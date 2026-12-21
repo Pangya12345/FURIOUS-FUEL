@@ -96,7 +96,7 @@ public class GameModes : MonoBehaviour
         restartButton.onClick.AddListener(Restart);
         newBirdButton.onClick.AddListener(slingshot.NewBird);
         openButton.onClick.AddListener(ToggleMenu);
-        openLabel.text = Current.label;
+        openLabel.text = Loc.T(Current.label);
         playButton.onClick.AddListener(ShowLevels);
         backButton.onClick.AddListener(Back);
         homeButton.onClick.AddListener(ToTitle);
@@ -107,7 +107,13 @@ public class GameModes : MonoBehaviour
         help.SetActive(false);
         menu.SetActive(false);
         title.SetActive(!chosen);
+        LanguageMenu.Create(this);
+        Loc.Changed += OnLanguage;
     }
+
+    void OnDestroy() => Loc.Changed -= OnLanguage;
+
+    void OnLanguage() => openLabel.text = Loc.T(Current.label);
 
     /// <summary>"Main menu" only makes sense during a level; without it the back button sits in the middle.</summary>
     void ShowHome(bool show)
@@ -119,6 +125,7 @@ public class GameModes : MonoBehaviour
 
     public void ShowLevels()
     {
+        if (LanguageMenu.Instance.Open) { LanguageMenu.Instance.Hide(); return; }
         if (help.activeSelf) { help.SetActive(false); return; }
         title.SetActive(false);
         menu.SetActive(true);
@@ -127,7 +134,8 @@ public class GameModes : MonoBehaviour
     /// <summary>Esc or the back button: one step out, or the level menu during play.</summary>
     public void Back()
     {
-        if (help.activeSelf) help.SetActive(false);
+        if (LanguageMenu.Instance.Open) LanguageMenu.Instance.Hide();
+        else if (help.activeSelf) help.SetActive(false);
         else if (TitleOpen) return;
         else if (menu.activeSelf && !chosen) { menu.SetActive(false); title.SetActive(true); }
         else ToggleMenu();
@@ -156,7 +164,7 @@ public class GameModes : MonoBehaviour
     {
         opening = false;
         AnimeCameraRig.Instance.Intro();
-        GameHUD.Instance.ShowBanner($"LEVEL {current + 1}\n<size=74>{Current.place}</size>", Color.Lerp(Current.color, Color.white, 0.45f), 2.6f);
+        GameHUD.Instance.ShowBanner(Loc.F("LEVEL {0}", current + 1) + $"\n<size=74>{Loc.T(Current.place)}</size>", Color.Lerp(Current.color, Color.white, 0.45f), 2.6f);
     }
 
     void Update()

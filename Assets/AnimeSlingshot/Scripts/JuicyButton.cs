@@ -31,6 +31,9 @@ public class JuicyButton : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
         scale = baseScale;
     }
 
+    /// <summary>The idle bob swings around the current place, after code has moved the button.</summary>
+    public void Moved() { if (rect) home = rect.anchoredPosition; }
+
     public void OnPointerEnter(PointerEventData e) => hover = true;
     public void OnPointerExit(PointerEventData e) => hover = down = false;
     public void OnPointerDown(PointerEventData e) => down = true;

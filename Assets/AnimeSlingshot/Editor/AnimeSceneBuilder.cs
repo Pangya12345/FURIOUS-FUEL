@@ -1500,7 +1500,7 @@ public static partial class AnimeSceneBuilder
         hud.birdText = Label("Shots", t, "", 32, new Color(1f, 0.8f, 0.75f), TextAnchor.UpperRight, new Vector2(1, 1), new Vector2(-48, -398), 2.5f);
         hud.windText = Label("Wind", t, "", 30, new Color(0.7f, 1f, 0.95f), TextAnchor.UpperRight, new Vector2(1, 1), new Vector2(-48, -446), 2.5f);
         hud.inputText = Label("Input", t, "MOUSE", 28, Color.white, TextAnchor.LowerLeft, Vector2.zero, new Vector2(48, 34), 2.5f);
-        hud.hintText = Label("Hint", t, "OPEN HAND aims. FIST locks the target. PULL BACK for power. FIST again fires!\nMOUSE: move to aim, click to lock, pull down, click to fire",
+        hud.hintText = Label("Hint", t, "OPEN HAND aims. FIST locks the target. PULL THE FIST BACK for power. OPEN THE HAND to fire!\nMOUSE: move to aim, click to lock, pull down, click to fire",
             28, Color.white, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -104), 2.5f);
         hud.tapText = Label("Power Prompt", t, "", 44, Color.white, TextAnchor.LowerCenter, new Vector2(0.5f, 0), new Vector2(220, 130), 3.5f);
         hud.reticle = Ui("Reticle", t, Vector2.one * 0.5f, Vector2.zero, Vector2.one * 120);
@@ -1728,7 +1728,7 @@ public static partial class AnimeSceneBuilder
         var rows = new[]
         {
             ("GOAL", "Knock out every target before you run out of birds. Hit the TNT in the building, or make the TNT box fall: it explodes on the ground."),
-            ("CAMERA", "Move your open hand to aim. Make a fist: the target turns green and is locked. Open your hand, pull it back, away from the screen, and make a fist again to fire. The line in the picture turns green when you are ready."),
+            ("CAMERA", "Move your open hand to aim. Make a fist: the target turns green and is locked. Keep the fist and pull it back, away from the screen: the further, the harder the shot. Open your hand to fire. The line in the picture turns green when you are ready."),
             ("MOUSE", "Move to aim and click to lock the target. Pull the mouse down for power and click again to fire. The right button unlocks. On a touch screen: tap the target, drag down, let go."),
             ("POWER", "The further back you pull, the harder the shot. Past the gold mark the bird reaches the target."),
             ("SPECIAL", "Make a fist, click or press SPACE while the bird flies. Strong birds are few, so save them."),

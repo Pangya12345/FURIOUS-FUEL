@@ -91,9 +91,9 @@ public class IrisWipe : MaskableGraphic
             waiting.horizontalOverflow = HorizontalWrapMode.Overflow;
             waiting.verticalOverflow = VerticalWrapMode.Overflow;
             waiting.raycastTarget = false;
-            waiting.text = "GETTING THE LEVEL...";
         }
         if (waiting) waiting.enabled = on;
+        if (on && waiting) waiting.text = Loc.T("GETTING THE LEVEL...");
     }
 
     protected override void OnPopulateMesh(VertexHelper vh)

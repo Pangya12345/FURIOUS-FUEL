@@ -93,7 +93,7 @@ public class SlingshotController : MonoBehaviour
         index = Mathf.Clamp(index, 0, birdPrefabs.Length - 1);
         if (Stock[index] <= 0)
         {
-            GameHUD.Instance.Popup("NONE LEFT!", pouch.position + Vector3.up * 1.5f, 0.5f);
+            GameHUD.Instance.Popup(Loc.T("NONE LEFT!"), pouch.position + Vector3.up * 1.5f, 0.5f);
             return;
         }
         selected = index;
@@ -414,7 +414,7 @@ public class SlingshotController : MonoBehaviour
         bool clear = GameHUD.Instance.StageClear;
         if (state == State.Flying && (clear || GameHUD.Instance.BirdsLeft <= 0))
         {
-            if (!clear) GameHUD.Instance.ShowBanner("OUT OF BIRDS!", new Color(1f, 0.45f, 0.4f));
+            if (!clear) GameHUD.Instance.ShowBanner(Loc.T("OUT OF BIRDS!"), new Color(1f, 0.45f, 0.4f));
             EndStage();
             return;
         }

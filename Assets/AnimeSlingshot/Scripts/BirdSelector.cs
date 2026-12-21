@@ -30,7 +30,14 @@ public class BirdSelector : MonoBehaviour
         closeButton.onClick.AddListener(ToggleGuide);
         backdropButton.onClick.AddListener(ToggleGuide);
         guidePanel.SetActive(false);
+        Loc.Changed += OnLanguage;
     }
+
+    void OnDestroy() => Loc.Changed -= OnLanguage;
+
+    Bird shown;
+
+    void OnLanguage() { if (shown) powerText.text = Loc.T(shown.powerName); }
 
     public void ToggleGuide() { if (!GameModes.Instance.MenuOpen) guidePanel.SetActive(!guidePanel.activeSelf); }
 
@@ -46,8 +53,9 @@ public class BirdSelector : MonoBehaviour
             cardPortraits[i].color = left ? Color.white : new Color(0.3f, 0.3f, 0.4f, 0.55f);
             cardFrames[i].color = left ? Color.white : new Color(0.6f, 0.6f, 0.7f, 0.8f);
         }
-        nameText.text = bird.displayName;
+        shown = bird;
+        nameText.text = bird.displayName; // bird names stay in English
         nameText.color = Color.Lerp(bird.color, Color.white, 0.35f);
-        powerText.text = bird.powerName;
+        powerText.text = Loc.T(bird.powerName);
     }
 }
