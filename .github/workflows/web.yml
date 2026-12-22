@@ -62,7 +62,9 @@ jobs:
         run: sed -i '/com.unity.ai.assistant/d;/com.unity.collab-proxy/d;/com.unity.ide/d' Packages/manifest.json
 
       - uses: game-ci/unity-builder@v4
+        id: build
         if: steps.licence.outputs.ready
+        continue-on-error: true # a second try follows
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
@@ -71,8 +73,36 @@ jobs:
           buildMethod: WebBuild.Build
           allowDirtyBuild: true
 
+      # Unity was stopped (exit code 137) on some runs. The notes below can be read on the run's page without signing in,
+      # and the second try starts from a clean Library in case the saved one is the problem.
+      - name: Why did it stop? Then clean up for a second try
+        if: steps.licence.outputs.ready && steps.build.outcome == 'failure'
+        run: |
+          echo "::warning title=Memory::$(free -m | tr '\n' ' ')"
+          echo "::warning title=Disk::$(df -h / /mnt 2>/dev/null | tr '\n' ' ')"
+          echo "::warning title=Killed::$(sudo dmesg 2>/dev/null | grep -iE 'killed process|out of memory|oom' | tail -n 3 | tr '\n' ' ') ."
+          sudo rm -rf Library Builds/Web
+          docker system prune -f > /dev/null || true
+
+      - uses: game-ci/unity-builder@v4
+        id: retry
+        if: steps.licence.outputs.ready && steps.build.outcome == 'failure'
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: WebGL
+          buildMethod: WebBuild.Build
+          allowDirtyBuild: true
+
+      - name: Why did the second try stop?
+        if: failure() && steps.retry.outcome == 'failure'
+        run: |
+          echo "::warning title=Memory after the second try::$(free -m | tr '\n' ' ')"
+          echo "::warning title=Killed in the second try::$(sudo dmesg 2>/dev/null | grep -iE 'killed process|out of memory|oom' | tail -n 3 | tr '\n' ' ') ."
+
       - name: Publish
-        if: steps.licence.outputs.ready
+        if: steps.licence.outputs.ready && (steps.build.outcome == 'success' || steps.retry.outcome == 'success')
         working-directory: Builds/Web
         run: |
           sudo chown -R "$USER" .
