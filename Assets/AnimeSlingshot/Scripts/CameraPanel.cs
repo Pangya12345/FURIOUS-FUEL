@@ -12,6 +12,9 @@ public class CameraPanel : MonoBehaviour
     public Text actionLabel;
 
     Button screenButton;
+    TrackerLink.CameraState described = (TrackerLink.CameraState)(-1);
+    string describedIn;
+    Color color;
 
     static readonly Color Good = new Color(0.45f, 1f, 0.6f), Waiting = new Color(1f, 0.85f, 0.35f), Bad = new Color(1f, 0.5f, 0.45f);
     static readonly Color Right = new Color(0.3f, 1f, 0.5f), Wrong = new Color(1f, 0.55f, 0.5f); // like the line in the picture
@@ -52,8 +55,14 @@ public class CameraPanel : MonoBehaviour
             shape.aspectRatio = (float)view.width / view.height;
         }
 
-        var (text, color) = Describe(link);
-        if (message.text != text) { message.text = text; Localizer.Fit(message, 30); } // longer in some languages: shrinks to fit the window
+        if (link.State != described || Loc.Code != describedIn) // worked out again only when something changed, not in every frame
+        {
+            described = link.State;
+            describedIn = Loc.Code;
+            (string text, Color c) = Describe(link);
+            color = c;
+            if (message.text != text) { message.text = text; Localizer.Fit(message, 30); } // longer in some languages: shrinks to fit the window
+        }
         message.color = color == Good ? Color.white : color;
         light.color = color * (color == Waiting ? 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 6f) : 1f);
         bool tracking = link.State == TrackerLink.CameraState.Tracking;

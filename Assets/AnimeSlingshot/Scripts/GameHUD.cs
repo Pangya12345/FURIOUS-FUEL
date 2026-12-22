@@ -30,7 +30,8 @@ public class GameHUD : MonoBehaviour
     readonly List<Pop> pops = new List<Pop>();
     [Tooltip("Letters of the pop-up words.")]
     public Font font;
-    int score, targets, down;
+    int score, targets, down, scoreShown = -1;
+    string promptFor, promptIn;
     float shownPull, shownScore, lastSmallPop = -9f, bannerAge, bannerLife, sinceLock = 9f;
 
     void Awake()
@@ -101,12 +102,14 @@ public class GameHUD : MonoBehaviour
     {
         shownPull = pull;
         gauge.SetValue(pull, holding);
-        powerText.text = Mathf.RoundToInt(pull * 100) + "%";
+        powerText.text = Percent[Mathf.Clamp(Mathf.RoundToInt(pull * 100), 0, 100)]; // made once: new text every frame made the browser pause now and then to clear it away
         powerText.color = Color.Lerp(Color.white, new Color(1f, 0.75f, 0.2f), pull);
         inputText.text = Loc.T(webcam ? "HANDS" : Application.isMobilePlatform ? "TOUCH" : "MOUSE");
         inputText.color = webcam ? new Color(0.45f, 1f, 0.6f) : new Color(1f, 0.9f, 0.6f);
     }
 
+    static readonly string[] Percent = new string[101];
+    static GameHUD() { for (int i = 0; i <= 100; i++) Percent[i] = i + "%"; }
     static readonly Color Free = Color.white, Locked = new Color(0.25f, 1f, 0.45f);
 
     /// <summary>The crosshair snaps shut around the target.</summary>
@@ -140,7 +143,12 @@ public class GameHUD : MonoBehaviour
     {
         if (tapText.gameObject.activeSelf != bird) tapText.gameObject.SetActive(bird);
         if (!bird) return;
-        tapText.text = Loc.F("FIST / CLICK:  {0}!", Loc.T(bird.powerName));
+        if (promptFor != bird.powerName || promptIn != Loc.Code) // written again only when it changes
+        {
+            promptFor = bird.powerName;
+            promptIn = Loc.Code;
+            tapText.text = Loc.F("FIST / CLICK:  {0}!", Loc.T(bird.powerName));
+        }
         tapText.color = Color.Lerp(bird.color, Color.white, 0.4f);
         tapText.transform.localScale = Vector3.one * (1 + 0.06f * Mathf.Sin(Time.unscaledTime * 16f));
     }
@@ -203,7 +211,8 @@ public class GameHUD : MonoBehaviour
     {
         shownScore = Mathf.Lerp(shownScore, score, 1 - Mathf.Exp(-9f * Time.unscaledDeltaTime));
         if (score - shownScore < 1f) shownScore = score;
-        scoreText.text = Mathf.RoundToInt(shownScore).ToString("N0", CultureInfo.InvariantCulture);
+        int showing = Mathf.RoundToInt(shownScore);
+        if (showing != scoreShown || scoreText.text.Length == 0) { scoreShown = showing; scoreText.text = showing.ToString("N0", CultureInfo.InvariantCulture); } // only while it counts up
 
         if (bannerText.gameObject.activeSelf)
         {

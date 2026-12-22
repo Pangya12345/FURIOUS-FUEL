@@ -13,6 +13,8 @@ public class Wildlife : MonoBehaviour
     Vector3 home, velocity, goal;
     float phase, clock, rest;
     TrailRenderer trail;
+    Renderer[] parts;
+    bool shown = true;
 
     void Awake()
     {
@@ -86,7 +88,12 @@ public class Wildlife : MonoBehaviour
     {
         float round = 7f / pace, t = Mathf.Repeat(clock, round) / 1.7f;
         bool jumping = t < 1f;
-        foreach (var r in GetComponentsInChildren<Renderer>()) r.enabled = jumping;
+        if (jumping != shown) // only when it changes; looking the parts up in every frame left litter behind
+        {
+            shown = jumping;
+            parts ??= GetComponentsInChildren<Renderer>();
+            foreach (var r in parts) r.enabled = jumping;
+        }
         if (!jumping) return;
         float side = Mathf.Floor(clock / round) % 2 == 0 ? 1 : -1, height = 4 * t * (1 - t) * range;
         transform.position = home + new Vector3((t - 0.5f) * side * range * 2.6f, height - 1.4f, 0);
