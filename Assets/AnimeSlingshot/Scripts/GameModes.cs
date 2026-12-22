@@ -107,6 +107,7 @@ public class GameModes : MonoBehaviour
         help.SetActive(false);
         menu.SetActive(false);
         title.SetActive(!chosen);
+        foreach (var screen in new[] { title, menu, help }) PanelIntro.Add(screen); // before the language screen is copied from help, so it eases in too
         LanguageMenu.Create(this);
         Loc.Changed += OnLanguage;
     }

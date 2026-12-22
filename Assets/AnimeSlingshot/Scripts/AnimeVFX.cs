@@ -320,7 +320,7 @@ public class AnimeVFX : MonoBehaviour
         // The column climbs after the flash: fire first, then soot rolling into a cap.
         for (int step = 0; step < 16; step++)
         {
-            yield return new WaitForSeconds(0.045f);
+            yield return ColumnStep;
             float h = step / 15f;
             Vector3 at = pos + Vector3.up * (h * 5.5f * scale) + Random.insideUnitSphere * 0.6f;
             if (step < 9) Emit(fire, at, Vector3.up * 5f + Random.insideUnitSphere * 2f, Random.Range(2f, 3.2f) * scale, Random.Range(0.45f, 0.8f), Seed(), 40f);
@@ -370,6 +370,7 @@ public class AnimeVFX : MonoBehaviour
         Destroy(go);
     }
 
+    static readonly WaitForSeconds ColumnStep = new WaitForSeconds(0.045f), ConfettiStep = new WaitForSeconds(0.03f); // made once and reused
     static readonly Color[] Party = { new Color(1f, 0.35f, 0.3f), new Color(1f, 0.78f, 0.25f), new Color(0.35f, 0.9f, 1f), new Color(0.55f, 1f, 0.4f), new Color(1f, 0.5f, 0.85f), new Color(0.7f, 0.55f, 1f) };
 
     /// <summary>Rockets above the beaten fort, and confetti over everything.</summary>
@@ -394,7 +395,7 @@ public class AnimeVFX : MonoBehaviour
             for (int i = 0; i < 3; i++)
                 Emit(paper, cam.position + cam.forward * Random.Range(6f, 16f) + cam.right * Random.Range(-9f, 9f) + cam.up * Random.Range(4f, 7f),
                     new Vector3(Random.Range(-1f, 1f), -2.2f, Random.Range(-1f, 1f)), Random.Range(0.12f, 0.26f), 3.2f, Party[Random.Range(0, Party.Length)], 400f);
-            yield return new WaitForSeconds(0.03f);
+            yield return ConfettiStep;
         }
     }
 

@@ -28,6 +28,7 @@ public class GameHUD : MonoBehaviour
     static readonly Color[] PopColors = { new Color(1f, 0.85f, 0.15f), new Color(1f, 0.42f, 0.2f), new Color(0.35f, 0.95f, 1f), new Color(1f, 0.45f, 0.75f) };
 
     readonly List<Pop> pops = new List<Pop>();
+    readonly Stack<Pop> spare = new Stack<Pop>();
     [Tooltip("Letters of the pop-up words.")]
     public Font font;
     int score, targets, down, scoreShown = -1;
@@ -174,27 +175,45 @@ public class GameHUD : MonoBehaviour
         }
         else
         {
-            foreach (Pop p in pops) Destroy(p.rect.gameObject);
+            foreach (Pop p in pops) Retire(p);
             pops.Clear();
         }
+        while (spare.Count > 0 && !spare.Peek().rect) spare.Pop(); // one removed by something else is skipped
+        Pop pop = spare.Count > 0 ? spare.Pop() : NewPop(); // a used one is taken again: making new ones in the middle of a collapse costs time and leaves litter
+        pop.rect.gameObject.SetActive(true);
+        pop.rect.SetAsLastSibling(); // the newest word on top, as before
+        pop.text.text = message;
+        pop.text.color = PopColors[Random.Range(0, PopColors.Length)];
+        pop.text.enabled = false; // placed first, in LateUpdate
+        pop.world = world;
+        pop.age = 0f;
+        pop.size = Mathf.Lerp(0.5f, 1.05f, power);
+        pop.tilt = Random.Range(-14f, 14f);
+        pop.rect.localScale = Vector3.zero;
+        pops.Add(pop);
+    }
+
+    Pop NewPop()
+    {
         var go = new GameObject("Pop", typeof(RectTransform));
         go.transform.SetParent(popupLayer, false);
         var text = go.AddComponent<Text>();
         text.font = font;
-        text.text = message;
         text.fontSize = 96;
         text.fontStyle = FontStyle.Italic;
         text.alignment = TextAnchor.MiddleCenter;
         text.horizontalOverflow = HorizontalWrapMode.Overflow;
         text.verticalOverflow = VerticalWrapMode.Overflow;
         text.raycastTarget = false;
-        text.color = PopColors[Random.Range(0, PopColors.Length)];
         AddInk(go, 5f);
-        pops.Add(new Pop
-        {
-            rect = (RectTransform)go.transform, text = text, world = world,
-            size = Mathf.Lerp(0.5f, 1.05f, power), tilt = Random.Range(-14f, 14f)
-        });
+        return new Pop { rect = (RectTransform)go.transform, text = text };
+    }
+
+    /// <summary>Put away for the next word.</summary>
+    void Retire(Pop p)
+    {
+        p.rect.gameObject.SetActive(false);
+        spare.Push(p);
     }
 
     public static void AddInk(GameObject go, float width)
@@ -228,7 +247,7 @@ public class GameHUD : MonoBehaviour
         {
             Pop p = pops[i];
             p.age += Time.unscaledDeltaTime;
-            if (p.age > PopLife) { Destroy(p.rect.gameObject); pops.RemoveAt(i); continue; }
+            if (p.age > PopLife) { Retire(p); pops.RemoveAt(i); continue; }
             Vector3 sp = cam.WorldToScreenPoint(p.world + Vector3.up * (p.age * 1.2f));
             p.text.enabled = sp.z > 0;
             p.rect.position = new Vector3(
