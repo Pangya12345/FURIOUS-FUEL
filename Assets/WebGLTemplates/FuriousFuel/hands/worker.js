@@ -24,6 +24,7 @@ importScripts("vision_bundle.js");
 const { HandLandmarker } = module.exports.HandLandmarker ? module.exports : exports;
 
 let finder = null, buffer = null, level = 0.5, lift = null, lifted = 1, canvas = null;
+let box = null, onHand = 1, missed = 0; // where the hand was last seen (0 to 1, not mirrored), and how bright it is there
 
 async function load() {
   const at = (name) => new URL(name, location).href;
@@ -52,13 +53,29 @@ async function grab(frame) {
   buffer.set(ink.getImageData(0, 0, w, h).data);
 }
 
-/** Measures the light and lifts dark or backlit pictures, as tracker.py does. */
+/** How bright the hand itself is, where it was in the last picture: a window or a lamp behind the player leaves the
+ * picture bright but the hand dark, and the whole picture alone would not show that. */
+function handLight() {
+  if (!box) return 1;
+  const x0 = Math.floor(box[0] * width), x1 = Math.ceil(box[2] * width), y0 = Math.floor(box[1] * height), y1 = Math.ceil(box[3] * height);
+  let sum = 0, n = 0;
+  for (let y = y0; y < y1; y += Math.max(1, (y1 - y0) >> 4))
+    for (let x = x0; x < x1; x += Math.max(1, (x1 - x0) >> 4)) {
+      const i = (y * width + x) * 4;
+      sum += Math.max(buffer[i], buffer[i + 1], buffer[i + 2]); n++;
+    }
+  return n ? sum / n / 255 : 1;
+}
+
+/** Measures the light and lifts dark or backlit pictures, as tracker.py does; with a hand in view, by the light on the hand. */
 function brighten() {
   let sum = 0, n = 0;
   for (let i = 0; i < buffer.length; i += 4 * 211) { sum += Math.max(buffer[i], buffer[i + 1], buffer[i + 2]); n++; }
   level += 0.3 * (sum / n / 255 - level);
-  if (level > 0.37 || level < 0.02) return;
-  const gamma = Math.max(0.35, Math.min(1, Math.log(0.5) / Math.log(level)));
+  onHand += 0.3 * (handLight() - onHand);
+  const seen = Math.min(level, onHand);
+  if (seen > 0.37 || level < 0.02) return;
+  const gamma = Math.max(0.35, Math.min(1, Math.log(0.5) / Math.log(Math.max(seen, 0.03))));
   if (!lift || Math.abs(gamma - lifted) > 0.04) {
     lifted = gamma;
     lift = Uint8ClampedArray.from({ length: 256 }, (_, i) => Math.pow(i / 255, gamma) * 255);
@@ -80,6 +97,16 @@ function small(w) {
   return { pixels: new Uint8ClampedArray(to.buffer), w, h };
 }
 
+/** Keeps the hand's outline, a little larger, for measuring its light in the next picture. Forgotten once it is gone for a while. */
+function remember(hand) {
+  if (!hand) { if (++missed > 15) { box = null; onHand = 1; } return; }
+  missed = 0;
+  let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
+  for (const p of hand) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
+  const padX = (x1 - x0) * 0.15, padY = (y1 - y0) * 0.15;
+  box = [Math.max(0, x0 - padX), Math.max(0, y0 - padY), Math.min(1, x1 + padX), Math.min(1, y1 + padY)];
+}
+
 onmessage = async ({ data }) => {
   if (data.load) {
     try { await load(); postMessage({ ready: true }); }
@@ -94,6 +121,7 @@ onmessage = async ({ data }) => {
     view = small(data.view);
     pixels = buffer;
     const found = finder.detectForVideo(new ImageData(buffer, width, height), data.stamp);
+    remember(found.landmarks[0]);
     // Mirrored, so that moving your hand to your right aims right.
     image = found.landmarks.map((list) => list.map((p) => [1 - p.x, p.y, p.z]));
     world = found.worldLandmarks.map((list) => list.map((p) => [-p.x, p.y, p.z]));
