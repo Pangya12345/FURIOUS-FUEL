@@ -684,73 +684,80 @@ public static partial class AnimeSceneBuilder
         }
 
         // Where they stand is drawn at random, in view of the player, each time the level opens.
-        void Bombs(Transform stage, int count)
+        void Bombs(Transform stage, int count, float[] floors = null, Vector2 inside = default)
         {
             var hidden = stage.gameObject.AddComponent<HiddenTnt>();
             hidden.prefab = tnt;
             hidden.count = count;
             hidden.box = tntBox;
+            if (floors != null) { hidden.floors = floors; hidden.inside = inside; }
         }
 
-        // Each level adds heavier stone, more cover and tougher targets to the one before.
+        // Each level adds heavier stone, more cover and tougher targets to the one before, and each has its own shape.
+        // Every target stands where at least about half of it can be seen from the slingshot.
+
+        // Easy: the pagoda with an open doorway, so the one on the ground floor can be seen through it.
         Transform easy = Stage("Stage Easy - Cherry Blossoms", 1.8f, 2.4f, 21f);
         BuildTower(easy);
-        BuildWall(easy, 5, 3, -4f);
+        foreach (int side in new[] { -1, 1 }) BuildWall(easy, 3, 2, -4f, side * 3.3f);
         Shield(easy, 0, 3.42f, -2.05f, 2.2f, 0.9f);
         Shield(easy, 0, 6.72f, -1.08f, 2f, 0.6f, 0.28f);
         var crate = Vector3.one * 1.1f;
         Block(easy, plank, Destructible.Kind.Wood, crate, -6.2f, 0, -1.6f);
         Block(easy, honey, Destructible.Kind.Wood, crate, -7.35f, 0, -1.5f);
         Block(easy, honey, Destructible.Kind.Wood, crate, 6f, 0, -1.2f);
-        Rocks(easy, (-5.2f, -4.6f, 1.6f), (5.2f, -4.4f, 1.7f), (0.2f, -6.2f, 1.2f));
+        Rocks(easy, (-7.2f, -5.2f, 1.4f), (7.3f, -5f, 1.5f));
         Target(easy, 0, 0, -1.3f);
         Target(easy, 0, 3.42f, -0.5f);
         Target(easy, 0, 6.72f, 0);
         Target(easy, -6.2f, 1.1f, -1.4f);
-        Shield(easy, -6.2f, 1.1f, -2.02f, 1f, 0.9f, 0.2f);
+        Shield(easy, -6.2f, 1.1f, -2.02f, 1f, 0.8f, 0.2f);
         Target(easy, 6f, 1.1f, -1f);
-        Shield(easy, 6f, 1.1f, -1.62f, 1f, 0.9f, 0.2f);
+        Shield(easy, 6f, 1.1f, -1.62f, 1f, 0.8f, 0.2f);
         Bombs(easy, 1);
 
+        // Normal: two roofed turrets joined by a plank bridge, one on the bridge and one hiding under it.
         enemy = boneca;
         Transform normal = Stage("Stage Normal - Night", 2f, 2.8f, 23f);
-        BuildTower(normal);
-        BuildWall(normal, 6, 3, -4f);
-        Shield(normal, 0, 3.42f, -2.05f, 2.6f, 1.2f);
-        Shield(normal, 0, 6.72f, -1.08f, 2f, 0.8f, 0.28f);
-        Rocks(normal, (-5.2f, -4.3f, 1.9f), (5.2f, -4.5f, 1.8f), (0.2f, -6.2f, 1.3f));
-        Target(normal, 0, 0, -1.3f);
-        Target(normal, 0, 3.42f, -0.5f);
-        Target(normal, 0, 6.72f, 0);
+        float deck = 0;
         foreach (int side in new[] { -1, 1 })
         {
-            float top = BuildTurret(normal, side * 7.2f, 3, true);
-            Target(normal, side * 7.2f, top, -0.45f);
-            Shield(normal, side * 7.2f, top, -1.5f, 1.5f, 1.1f);
+            deck = BuildTurret(normal, side * 4.2f, 3, true);
+            Target(normal, side * 4.2f, deck, -0.45f);
+            Shield(normal, side * 4.2f, deck, -1.5f, 1.5f, 0.9f);
         }
+        Block(normal, darkWood, Destructible.Kind.Wood, new Vector3(7f, 0.25f, 0.95f), 0, deck, -0.6f);
+        Target(normal, 0, deck + 0.25f, -0.6f);
+        Target(normal, 0, 0, -0.6f);
+        foreach (int side in new[] { -1, 1 }) Block(normal, side < 0 ? plank : honey, Destructible.Kind.Wood, crate, side * 0.56f, 0, -2.4f);
+        float pillar = BuildTurret(normal, 8.4f, 5, false);
+        Target(normal, 8.4f, pillar, -0.45f);
+        Shield(normal, 8.4f, pillar, -1.5f, 1.4f, 0.8f);
+        Block(normal, plank, Destructible.Kind.Wood, crate, -8.2f, 0, -1f);
+        Block(normal, honey, Destructible.Kind.Wood, crate, -8.2f, 1.1f, -1f);
+        Block(normal, honey, Destructible.Kind.Wood, crate, -9.35f, 0, -0.8f);
+        Rocks(normal, (-6.6f, -4.4f, 1.8f), (6.4f, -4.7f, 1.7f));
         Target(normal, -3.2f, 0, -6.5f, 1.9f);
-        Bombs(normal, 1);
+        Bombs(normal, 1, new[] { 0f, deck + 0.25f }, new Vector2(3.4f, 1.9f));
 
+        // Hard: a stepped stone fortress on the mesa, targets on each ledge and a shrine on top.
         enemy = patapim;
         Transform hard = Stage("Stage Hard - Snow Mountain", 2.4f, 3.8f, 27f);
         hard.localPosition += Vector3.up * MesaHeight;
-        BuildTower(hard);
-        BuildWall(hard, 7, 3, -4f);
-        Shield(hard, 0, 3.42f, -2.05f, 2.8f, 1.3f, 0.35f, iron);
-        Shield(hard, 0, 6.72f, -1.08f, 2.1f, 0.9f, 0.28f, iron);
-        Rocks(hard, (-6.9f, -4.4f, 2.3f), (6.8f, -4.6f, 2.2f), (-3.4f, -8.1f, 1.3f), (3f, -9.2f, 1.35f));
-        Target(hard, 0, 0, -1.3f);
-        Target(hard, 0, 3.42f, -0.5f);
-        Target(hard, 0, 6.72f, 0.1f);
+        float step = Steps(hard);
+        float shrine = Pavilion(hard, 0, step * 2, 0.2f);
+        Target(hard, 0, shrine, 0.1f);
         foreach (int side in new[] { -1, 1 })
         {
-            float top = BuildTurret(hard, side * 7.4f, 4, true);
-            Target(hard, side * 7.4f, top, -0.45f);
-            Shield(hard, side * 7.4f, top, -1.5f, 1.5f, 1.1f);
+            Target(hard, side * 4.1f, step, -1.1f);
+            Target(hard, side * 1.9f, step * 2, -0.6f);
         }
+        Shield(hard, -4.1f, step, -2.1f, 1.4f, 0.9f, 0.3f, iron);
+        Shield(hard, 1.9f, step * 2, -1.15f, 1.3f, 0.8f, 0.28f, iron);
+        Rocks(hard, (-7.6f, -4.2f, 2.1f), (7.5f, -4.4f, 2f));
         Target(hard, -3.2f, 0, -6.5f, 2.2f);
         Target(hard, 3.2f, 0, -7.6f, 2.2f);
-        Bombs(hard, 1);
+        Bombs(hard, 1, new[] { 0f, step, step * 2 }, new Vector2(4.6f, 1.8f));
 
         // The beach fort is the same carpentry in driftwood, coral stone and palm thatch, armoured with iron.
         var inlandSet = (honey, plank, darkWood, stone, roof);
@@ -759,27 +766,27 @@ public static partial class AnimeSceneBuilder
         Transform beach = Stage("Stage Expert - Tropical Beach", 3f, 5f, 34f);
         BuildTower(beach);
         BuildWall(beach, 6, 4, -3.9f);
-        Shield(beach, 0, 3.42f, -2.05f, 3.2f, 1.35f, 0.35f, iron);
+        Shield(beach, 0, 3.42f, -2.05f, 3.2f, 1f, 0.35f, iron);
         foreach (int side in new[] { -1, 1 }) Shield(beach, side * 2.75f, 3.42f, -2.05f, 1.5f, 0.3f); // low enough to see TNT behind it
-        Shield(beach, 0, 6.72f, -1.08f, 2.1f, 1f, 0.28f, iron);
-        Rocks(beach, (-6.4f, -4.7f, 2.6f), (6.3f, -4.8f, 2.5f), (-3.6f, -8.8f, 1.45f), (3.2f, -10f, 1.5f), (0.1f, -7.4f, 1.3f));
-        Target(beach, 0, 0, -1.3f);
+        Shield(beach, 0, 6.72f, -1.08f, 2.1f, 0.8f, 0.28f, iron);
+        Rocks(beach, (-6.2f, -7.4f, 2f), (6.2f, -7.6f, 1.9f), (-1.4f, -10.6f, 1.2f));
         Target(beach, 0, 3.42f, -0.5f);
         Target(beach, 0, 6.72f, 0.1f);
         foreach (int side in new[] { -1, 1 })
         {
             float top = BuildTurret(beach, side * 7.3f, 5, true);
             Target(beach, side * 7.3f, top, -0.45f);
-            Shield(beach, side * 7.3f, top, -1.5f, 1.4f, 1.3f, 0.3f, iron);
+            Shield(beach, side * 7.3f, top, -1.5f, 1.4f, 1f, 0.3f, iron);
             Target(beach, side * 9.9f, 0, -1.6f);
             Bunker(beach, side * 9.9f, -1.6f);
+            for (int i = 0; i < 2; i++) Block(beach, i == 0 ? driftwood : bamboo, Destructible.Kind.Wood, crate, side * 4.6f, i * 1.1f, -5.6f);
+            Target(beach, side * 4.6f, 2.2f, -5.6f);
         }
-        for (int i = 0; i < 2; i++) Block(beach, i == 0 ? driftwood : bamboo, Destructible.Kind.Wood, crate, 0, i * 1.1f, -5.4f);
-        Target(beach, 0, 2.2f, -5.4f);
-        Target(beach, -3.4f, 0, -7.2f, 2.4f);
-        Target(beach, 3.4f, 0, -8.4f, 2.4f);
+        Target(beach, -3f, 0, -8f, 1.4f);
+        Target(beach, 3f, 0, -9.2f, 1.4f);
         Bombs(beach, 1);
         (honey, plank, darkWood, stone, roof) = inlandSet;
+
 
         normal.gameObject.SetActive(false); // GameModes activates the chosen stage
         hard.gameObject.SetActive(false);
@@ -788,12 +795,40 @@ public static partial class AnimeSceneBuilder
     }
 
     /// <summary>Brick-bond stone wall in front of the tower.</summary>
-    static void BuildWall(Transform stage, int blocks, int rows, float z)
+    static void BuildWall(Transform stage, int blocks, int rows, float z, float x = 0)
     {
         var size = new Vector3(1.3f, 0.8f, 0.75f);
         for (int row = 0; row < rows; row++)
             for (int i = 0; i < blocks - row; i++)
-                Block(stage, stone, Destructible.Kind.Stone, size, (i - (blocks - row - 1) * 0.5f) * 1.32f, row * 0.8f, z);
+                Block(stage, stone, Destructible.Kind.Stone, size, x + (i - (blocks - row - 1) * 0.5f) * 1.32f, row * 0.8f, z);
+    }
+
+    /// <summary>Two stone terraces, the upper one set back so a target can stand on the ledge in front of it. Returns the height of one terrace.</summary>
+    static float Steps(Transform stage)
+    {
+        const float H = 0.8f;
+        for (int row = 0; row < 2; row++)
+        {
+            foreach (float x in new[] { -3.75f, -1.25f, 1.25f, 3.75f })
+                foreach (float z in new[] { -1.5f, 0.5f })
+                    Block(stage, stone, Destructible.Kind.Stone, new Vector3(2.48f, H, 1.98f), x, row * H, z);
+            foreach (float x in new[] { -2f, 0f, 2f })
+                foreach (float z in new[] { -0.6f, 0.8f })
+                    Block(stage, stone, Destructible.Kind.Stone, new Vector3(1.98f, H, 1.38f), x, 2 * H + row * H, z);
+        }
+        return 2 * H;
+    }
+
+    /// <summary>A plank floor with four posts and a small roof, standing on whatever is below. Returns the height a target stands at.</summary>
+    static float Pavilion(Transform stage, float x, float y, float z)
+    {
+        Block(stage, plank, Destructible.Kind.Wood, new Vector3(2.4f, 0.22f, 2.2f), x, y, z);
+        float top = y + 0.22f;
+        foreach (int sx in new[] { -1, 1 })
+            foreach (int sz in new[] { -1, 1 })
+                Block(stage, darkWood, Destructible.Kind.Wood, new Vector3(0.26f, 2.4f, 0.26f), x + sx * 0.95f, top, z + sz * 0.85f);
+        Roof(stage, "Roof Turret", new Vector2(1.7f, 1.6f), new Vector2(0.14f, 0.14f), 1.2f, 0.4f, top + 2.4f, 2.5f, true, x, z);
+        return top;
     }
 
     /// <summary>A slab standing upright in front of a target. It has to be knocked over or shot past.</summary>
@@ -827,7 +862,7 @@ public static partial class AnimeSceneBuilder
     static void Bunker(Transform stage, float x, float z)
     {
         foreach (int s in new[] { -1, 1 }) Block(stage, stone, Destructible.Kind.Stone, new Vector3(0.5f, 2.3f, 1.8f), x + s * 1.15f, 0, z);
-        Block(stage, stone, Destructible.Kind.Stone, new Vector3(1.75f, 1.2f, 0.5f), x, 0, z - 1.2f);
+        Block(stage, stone, Destructible.Kind.Stone, new Vector3(1.75f, 0.9f, 0.5f), x, 0, z - 1.2f); // low enough to show the one inside
         Block(stage, iron, Destructible.Kind.Stone, new Vector3(3.1f, 0.35f, 2.3f), x, 2.3f, z);
     }
 
