@@ -273,7 +273,9 @@
     close();
     opening = true;
     try {
-      const wish = { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 30 } };
+      // Where two workers take turns there is time for 60 pictures a second: twice the updates, each one fresher.
+      // A camera that cannot do 60 simply gives what it can; a phone stays at 30 so it does not get hot.
+      const wish = { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: roomy ? 60 : 30 } };
       const cameras = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput" && d.deviceId);
       if (camera && cameras.length) wish.deviceId = { ideal: cameras[camera % cameras.length].deviceId };
       else wish.facingMode = { ideal: "user" }; // a phone: the one that looks at the player
