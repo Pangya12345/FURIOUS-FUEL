@@ -47,6 +47,8 @@ public class LanguageMenu : MonoBehaviour
         var quit = (RectTransform)gm.quitButton.transform;
         ((RectTransform)onTitle.transform).anchoredPosition = quit.anchoredPosition;
         quit.anchoredPosition += new Vector2(0, -114);
+        if (Device.Touch) // the larger buttons of a phone or tablet: the column moves up a little so the last one fits
+            foreach (Button b in new[] { gm.playButton, gm.helpButton, onTitle }) ((RectTransform)b.transform).anchoredPosition += new Vector2(0, 24);
 
         // Level menu: top left corner. In browsers the page's PLAY opens this menu straight away.
         Button onMenu = Copy(gm.backButton, gm.menu.transform, "Language", out menuLabel);
@@ -56,7 +58,7 @@ public class LanguageMenu : MonoBehaviour
         corner.anchoredPosition = new Vector2(40 + 150, -30 - 45);
 
         BuildPanel(gm);
-        foreach (var moved in new[] { onTitle, onMenu, gm.quitButton }) moved.GetComponent<JuicyButton>().Moved();
+        foreach (var moved in new[] { onTitle, onMenu, gm.quitButton, gm.playButton, gm.helpButton }) moved.GetComponent<JuicyButton>().Moved();
         onTitle.onClick.AddListener(Show);
         onMenu.onClick.AddListener(Show);
         Refresh();

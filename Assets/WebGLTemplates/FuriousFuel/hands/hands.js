@@ -217,7 +217,41 @@
   const push = (packet) => { inbox.push(JSON.stringify(packet)); if (inbox.length > 120) inbox.shift(); };
   const tell = (status) => push({ tracked: false, status });
 
-  function wake(kind) {
+  /** The worker's own file, run in a hidden frame of the page, for browsers whose workers cannot draw (Safari before 17, which has
+   * no OffscreenCanvas there). It costs the game some frame rate, so it is only the second choice. Answers like a Worker. */
+  function inline() {
+    const frame = document.createElement("iframe"), queue = [];
+    let inside = null;
+    Object.assign(frame.style, { position: "fixed", width: "1px", height: "1px", border: "0", opacity: "0", pointerEvents: "none", left: "0", top: "0" });
+    const self = {
+      onmessage: null, onerror: null,
+      postMessage(data) { if (inside) setTimeout(() => inside.onmessage({ data })); else queue.push(data); },
+      terminate() { inside = null; frame.remove(); },
+    };
+    frame.onload = () => {
+      const w = frame.contentWindow, d = w.document;
+      w.HANDS_FOLDER = folder;
+      w.postMessage = (data) => setTimeout(() => { if (self.onmessage) self.onmessage({ data }); });
+      // As in a worker: each file runs at once, in the frame's own global scope.
+      w.importScripts = (...names) => names.forEach((name) => {
+        const get = new XMLHttpRequest();
+        get.open("GET", new URL(String(name), folder).href, false);
+        get.send();
+        if (get.status !== 200) throw new Error("Could not load " + name);
+        const script = d.createElement("script");
+        script.text = get.responseText + "\n//# sourceURL=" + name;
+        d.head.appendChild(script);
+      });
+      try { w.importScripts("worker.js"); } catch (error) { if (self.onerror) self.onerror(error); return; }
+      inside = w;
+      queue.splice(0).forEach((data) => self.postMessage(data));
+    };
+    frame.srcdoc = "<!DOCTYPE html><html><head></head><body></body></html>";
+    document.body.appendChild(frame);
+    return self;
+  }
+
+  function wake(kind, here = false) {
     const eye = eyes[kind];
     if (eye.worker) return;
     eye.ready = eye.busy = false;
@@ -226,11 +260,14 @@
       if (eye.worker) eye.worker.terminate();
       eye.worker = null;
       eye.ready = eye.busy = false;
-      if (kind === "hands") broken = true; // the mouse still works
+      if (kind !== "hands") return;
+      if (!here) wake(kind, true); // try again in the page itself
+      else broken = true; // touch and the mouse still work
     };
-    eye.worker = new Worker(folder + "worker.js");
+    try { eye.worker = here ? inline() : new Worker(folder + "worker.js"); }
+    catch (error) { eye.worker = null; lost(); return; }
     eye.worker.onmessage = ({ data }) => {
-      if (data.ready) { eye.ready = true; if (kind === "hands" && roomy) wake("again"); return; }
+      if (data.ready) { eye.ready = true; if (kind === "hands" && roomy && !here) wake("again"); return; }
       if (data.failed) { lost(); return; }
       eye.busy = false;
       eye.cost = data.cost;

@@ -43,8 +43,8 @@ public class GameHUD : MonoBehaviour
         RefreshLabels();
         Localizer.Limit(hintText, 1500);
         Loc.Changed += OnLanguage;
-        if (!Application.isMobilePlatform) return;
-        GetComponent<CanvasScaler>().referenceResolution = new Vector2(1600, 900); // everything a fifth larger on a small screen
+        if (!Device.Touch) return;
+        GetComponent<CanvasScaler>().referenceResolution = new Vector2(1600, 960); // everything an eighth larger on a small screen; any larger and the title buttons ran off the bottom
         hintText.text = Loc.T("TAP the target to lock it. DRAG DOWN for power. LET GO to fire!");
         GameModes.Instance.menuHint.text = Loc.T("Tap a level");
     }
@@ -105,7 +105,7 @@ public class GameHUD : MonoBehaviour
         gauge.SetValue(pull, holding);
         powerText.text = Percent[Mathf.Clamp(Mathf.RoundToInt(pull * 100), 0, 100)]; // made once: new text every frame made the browser pause now and then to clear it away
         powerText.color = Color.Lerp(Color.white, new Color(1f, 0.75f, 0.2f), pull);
-        inputText.text = Loc.T(webcam ? "HANDS" : Application.isMobilePlatform ? "TOUCH" : "MOUSE");
+        inputText.text = Loc.T(webcam ? "HANDS" : Device.Touch ? "TOUCH" : "MOUSE");
         inputText.color = webcam ? new Color(0.45f, 1f, 0.6f) : new Color(1f, 0.9f, 0.6f);
     }
 
@@ -134,7 +134,7 @@ public class GameHUD : MonoBehaviour
         reticleRing.color = reticleCross.color = Color.Lerp(reticleRing.color, color, 1 - Mathf.Exp(-25f * Time.unscaledDeltaTime));
         lockText.enabled = locked;
         if (!locked) return;
-        lockText.text = Loc.T(!reaches ? "PULL BACK" : webcam ? "OPEN HAND TO FIRE!" : Application.isMobilePlatform ? "LET GO!" : "CLICK TO FIRE!");
+        lockText.text = Loc.T(!reaches ? "PULL BACK" : webcam ? "OPEN HAND TO FIRE!" : Device.Touch ? "LET GO!" : "CLICK TO FIRE!");
         lockText.color = reaches ? Locked : Color.white;
         lockText.transform.localScale = Vector3.one / Mathf.Max(0.5f, reticle.localScale.x); // keeps its own size
     }

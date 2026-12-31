@@ -83,7 +83,7 @@ public class CameraPanel : MonoBehaviour
 
     static (string, Color) Describe(TrackerLink link)
     {
-        bool web = Application.platform == RuntimePlatform.WebGLPlayer, phone = Application.isMobilePlatform;
+        bool web = Application.platform == RuntimePlatform.WebGLPlayer, phone = Device.Touch;
         switch (link.State)
         {
             case TrackerLink.CameraState.Tracking: return ("", Good);

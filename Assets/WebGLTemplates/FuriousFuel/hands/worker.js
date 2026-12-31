@@ -7,17 +7,28 @@ var exports = {}, module = { exports: exports };
 // The models run on the processor, which leaves the graphics card to the game. MediaPipe still hands every picture to the
 // graphics card and reads it back, and that makes the game wait. The pixels are already here, so the answer comes from memory.
 let pixels = null, width = 0, height = 0;
-const getContext = OffscreenCanvas.prototype.getContext;
-OffscreenCanvas.prototype.getContext = function (kind, options) {
-  const gl = getContext.call(this, kind, options);
-  if (!gl || !kind.startsWith("webgl") || gl.furious) return gl;
-  gl.furious = true;
-  const read = gl.readPixels.bind(gl);
-  gl.readPixels = (x, y, w, h, format, type, target, at = 0) => {
-    if (pixels && !x && !y && w === width && h === height && format === gl.RGBA && type === gl.UNSIGNED_BYTE && target instanceof Uint8Array) target.set(pixels, at);
-    else read(x, y, w, h, format, type, target, at);
+// Older Safari has no OffscreenCanvas: hands.js then runs this file in the page itself (see inline() there), where MediaPipe draws on
+// an ordinary canvas.
+for (const Canvas of [self.OffscreenCanvas, self.HTMLCanvasElement]) {
+  if (!Canvas) continue;
+  const getContext = Canvas.prototype.getContext;
+  Canvas.prototype.getContext = function (type, options) {
+    const gl = getContext.call(this, type, options);
+    if (!gl || !type.startsWith("webgl") || gl.furious) return gl;
+    gl.furious = true;
+    const read = gl.readPixels.bind(gl);
+    gl.readPixels = (x, y, w, h, format, kind, target, at = 0) => {
+      if (pixels && !x && !y && w === width && h === height && format === gl.RGBA && kind === gl.UNSIGNED_BYTE && target instanceof Uint8Array) target.set(pixels, at);
+      else read(x, y, w, h, format, kind, target, at);
+    };
+    return gl;
   };
-  return gl;
+}
+const paper = (w, h) => {
+  if (self.OffscreenCanvas) return new OffscreenCanvas(w, h);
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  return c;
 };
 
 importScripts("vision_bundle.js");
@@ -27,7 +38,7 @@ let finder = null, buffer = null, level = 0.5, lift = null, lifted = 1, canvas =
 let box = null, onHand = 1, missed = 0; // where the hand was last seen (0 to 1, not mirrored), and how bright it is there
 
 async function load() {
-  const at = (name) => new URL(name, location).href;
+  const at = (name) => new URL(name, self.HANDS_FOLDER || location).href;
   const files = { wasmLoaderPath: at("vision_wasm_internal.js"), wasmBinaryPath: at("vision_wasm_internal.wasm") };
   finder = await HandLandmarker.createFromOptions(files, {
     baseOptions: { modelAssetPath: at("hand_landmarker.task"), delegate: "CPU" }, runningMode: "VIDEO",
@@ -47,7 +58,7 @@ async function grab(frame) {
       return;
     } catch (error) { /* an older browser: draw it instead */ }
   }
-  if (!canvas || canvas.width !== w || canvas.height !== h) canvas = new OffscreenCanvas(w, h);
+  if (!canvas || canvas.width !== w || canvas.height !== h) canvas = paper(w, h);
   const ink = canvas.getContext("2d", { willReadFrequently: true });
   ink.drawImage(frame, 0, 0, w, h);
   buffer.set(ink.getImageData(0, 0, w, h).data);

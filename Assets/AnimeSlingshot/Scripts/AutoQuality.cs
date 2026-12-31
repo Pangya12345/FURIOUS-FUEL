@@ -28,7 +28,7 @@ public class AutoQuality : MonoBehaviour
     void Start()
     {
         if (!(GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset rp)) return;
-        bool phone = Application.isMobilePlatform;
+        bool phone = Device.Touch;
         rp.supportsCameraOpaqueTexture = false; // nothing here looks through the picture, so the copy was wasted
         rp.msaaSampleCount = 2;
         rp.mainLightShadowmapResolution = 2048;
