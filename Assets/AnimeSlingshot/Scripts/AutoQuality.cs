@@ -13,7 +13,16 @@ public class AutoQuality : MonoBehaviour
 #endif
 
     float highest = 1f;
+    float least = Lowest;   // the fewest pixels allowed: a phone's small screen shows every missing one
+    float floor;            // fewer pixels than this made the game no faster
+    bool keepEdges;         // switching off the smooth edges made the game no faster
     bool adapting = true;
+
+    // The last step down, to be undone if the next measurement is no faster: then something else holds the frame rate back,
+    // such as an iPhone saving battery at 30 pictures a second, and fewer pixels would only make the game blurred.
+    bool checking;
+    float checkedFrom, scaleBefore;
+    int edgesBefore;
 
     float measured, seconds;
     int frames, calm;
@@ -36,12 +45,13 @@ public class AutoQuality : MonoBehaviour
         rp.shadowDistance = 50f;
         LighterGlow();
         SceneManager.sceneLoaded += (_, _) => LighterGlow();
-        rp.renderScale = Mathf.Clamp(Mathf.Sqrt(1600f * 900f / Mathf.Max(1, Screen.width * Screen.height)), Lowest, 1f); // a strong card climbs from here
+        if (phone) least = 0.7f;
+        rp.renderScale = Mathf.Clamp(Mathf.Sqrt(1600f * 900f / Mathf.Max(1, Screen.width * Screen.height)), least, 1f); // a strong card climbs from here
         if (phone)
         {
             if (DropShading(rp)) rp.supportsCameraDepthTexture = false;
             LighterShadows(rp);
-            rp.renderScale *= 0.85f;
+            rp.renderScale = Mathf.Max(least, rp.renderScale * 0.85f);
         }
         Try(rp);
     }
@@ -128,15 +138,30 @@ public class AutoQuality : MonoBehaviour
         seconds = frames = 0;
         if (!(GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset rp)) return;
 
+        if (checking)
+        {
+            checking = false;
+            if (measured > checkedFrom * 0.95f) // no faster: put it back, and do not try that again
+            {
+                if (rp.renderScale < scaleBefore) floor = scaleBefore;
+                if (rp.msaaSampleCount < edgesBefore) keepEdges = true;
+                rp.renderScale = scaleBefore;
+                rp.msaaSampleCount = edgesBefore;
+                calm = 0;
+                return;
+            }
+        }
+
+        float lowest = Mathf.Max(least, floor);
         if (measured > Bad)
         {
-            if (calm < 0) highest = Mathf.Max(Lowest, rp.renderScale / 1.06f); // the last step up was too much: do not try it again
+            if (calm < 0) highest = Mathf.Max(lowest, rp.renderScale / 1.06f); // the last step up was too much: do not try it again
             calm = 0;
             if (DropShading(rp)) rp.supportsCameraDepthTexture = false; // costs the most and shows the least
             else if (LighterShadows(rp)) { }
-            else if (rp.renderScale > 0.8f * highest) rp.renderScale = Mathf.Max(Mathf.Max(Lowest, 0.8f * highest), rp.renderScale * Mathf.Clamp(Mathf.Sqrt(Good / measured), 0.7f, 0.92f));
-            else if (rp.msaaSampleCount > 1) rp.msaaSampleCount = 1;
-            else if (rp.renderScale > Lowest) rp.renderScale = Mathf.Max(Lowest, rp.renderScale * 0.88f);
+            else if (rp.renderScale > Mathf.Max(lowest, 0.8f * highest) + 0.001f) StepDown(rp, Mathf.Max(lowest, 0.8f * highest, rp.renderScale * Mathf.Clamp(Mathf.Sqrt(Good / measured), 0.7f, 0.92f)), rp.msaaSampleCount);
+            else if (rp.msaaSampleCount > 1 && !keepEdges) StepDown(rp, rp.renderScale, 1);
+            else if (rp.renderScale > lowest + 0.001f) StepDown(rp, Mathf.Max(lowest, rp.renderScale * 0.88f), rp.msaaSampleCount);
         }
         else if (measured < Good && rp.renderScale < highest && ++calm >= 6) // patient on the way up, so it does not flicker between two settings
         {
@@ -144,5 +169,15 @@ public class AutoQuality : MonoBehaviour
             rp.renderScale = Mathf.Min(highest, rp.renderScale * 1.06f);
         }
         else if (calm < 0) calm = 0;
+    }
+
+    void StepDown(UniversalRenderPipelineAsset rp, float scale, int edges)
+    {
+        checking = true;
+        checkedFrom = measured;
+        scaleBefore = rp.renderScale;
+        edgesBefore = rp.msaaSampleCount;
+        rp.renderScale = scale;
+        rp.msaaSampleCount = edges;
     }
 }

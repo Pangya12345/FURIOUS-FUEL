@@ -34,34 +34,58 @@ const paper = (w, h) => {
 importScripts("vision_bundle.js");
 const { HandLandmarker } = module.exports.HandLandmarker ? module.exports : exports;
 
-let finder = null, buffer = null, level = 0.5, lift = null, lifted = 1, canvas = null;
+let finder = null, onGpu = false, buffer = null, level = 0.5, lift = null, lifted = 1, canvas = null;
 let box = null, onHand = 1, missed = 0; // where the hand was last seen (0 to 1, not mirrored), and how bright it is there
 
-async function load() {
+/** gpu: run the models on the graphics chip. Only in the page itself (see inline() in hands.js), where the processor is the
+ * game's own and every millisecond there is one the game waits; the processor is used if the graphics chip will not. */
+async function load(gpu) {
   const at = (name) => new URL(name, self.HANDS_FOLDER || location).href;
   const files = { wasmLoaderPath: at("vision_wasm_internal.js"), wasmBinaryPath: at("vision_wasm_internal.wasm") };
-  finder = await HandLandmarker.createFromOptions(files, {
-    baseOptions: { modelAssetPath: at("hand_landmarker.task"), delegate: "CPU" }, runningMode: "VIDEO",
+  const make = (delegate) => HandLandmarker.createFromOptions(files, {
+    baseOptions: { modelAssetPath: at("hand_landmarker.task"), delegate }, runningMode: "VIDEO",
     numHands: 1, // looking for a second one in every picture would take twice as long
     minHandDetectionConfidence: 0.4, minHandPresenceConfidence: 0.4, minTrackingConfidence: 0.4,
   });
+  if (gpu) {
+    try { finder = await make("GPU"); onGpu = true; } catch (error) { console.warn("Camera tracking: the graphics chip would not, so the processor does it:", error); }
+  }
+  if (!finder) finder = await make("CPU");
   finder.detectForVideo(new ImageData(320, 180), 1); // so that the first real picture is not the slow one
 }
 
-/** The picture as plain bytes, without asking the graphics card where the browser allows it. */
-async function grab(frame) {
+/** The picture as plain bytes, without asking the graphics card where the browser allows it, the right way up.
+ * upturn: hands.js saw the hand upside down for a while, so the camera's picture is turned over (see turnOver() there). */
+async function grab(frame, upturn) {
   const w = frame.displayWidth || frame.width, h = frame.displayHeight || frame.height;
   if (!buffer || width !== w || height !== h) { buffer = new Uint8ClampedArray(w * h * 4); width = w; height = h; }
+  let turned = false;
   if (frame.copyTo && frame.visibleRect.width === w && frame.visibleRect.height === h) {
     try {
       await frame.copyTo(buffer, { format: "RGBA", layout: [{ offset: 0, stride: w * 4 }] });
-      return;
-    } catch (error) { /* an older browser: draw it instead */ }
+      // A phone's camera gives its pictures as the sensor sees them and says how to turn them. Copied bytes are not turned,
+      // so a phone held sideways the other way round showed the player upside down. (A quarter turn never gets here.)
+      turned = true;
+      if (frame.flip) mirror();
+      if (frame.rotation === 180) halfTurn();
+    } catch (error) { turned = false; /* an older browser: draw it instead */ }
   }
-  if (!canvas || canvas.width !== w || canvas.height !== h) canvas = paper(w, h);
-  const ink = canvas.getContext("2d", { willReadFrequently: true });
-  ink.drawImage(frame, 0, 0, w, h);
-  buffer.set(ink.getImageData(0, 0, w, h).data);
+  if (!turned) {
+    if (!canvas || canvas.width !== w || canvas.height !== h) canvas = paper(w, h);
+    const ink = canvas.getContext("2d", { willReadFrequently: true });
+    ink.drawImage(frame, 0, 0, w, h); // drawing turns the picture as the camera asks
+    buffer.set(ink.getImageData(0, 0, w, h).data);
+  }
+  if (upturn) halfTurn();
+}
+
+/** Upside down: the same pixels in the opposite order. */
+function halfTurn() { new Uint32Array(buffer.buffer).reverse(); }
+
+/** Left to right, row by row. */
+function mirror() {
+  const px = new Uint32Array(buffer.buffer);
+  for (let row = 0; row < px.length; row += width) px.subarray(row, row + width).reverse();
 }
 
 /** How bright the hand itself is, where it was in the last picture: a window or a lamp behind the player leaves the
@@ -120,17 +144,17 @@ function remember(hand) {
 
 onmessage = async ({ data }) => {
   if (data.load) {
-    try { await load(); postMessage({ ready: true }); }
+    try { await load(data.gpu); postMessage({ ready: true }); }
     catch (error) { console.warn("Camera tracking is not available:", error); postMessage({ failed: true }); }
     return;
   }
   const began = performance.now();
   let image = [], world = [], view = null;
   try {
-    await grab(data.frame);
+    await grab(data.frame, data.upturn);
     brighten();
     view = small(data.view);
-    pixels = buffer;
+    pixels = onGpu ? null : buffer; // on the graphics chip the models read their own results back
     const found = finder.detectForVideo(new ImageData(buffer, width, height), data.stamp);
     remember(found.landmarks[0]);
     // Mirrored, so that moving your hand to your right aims right.
@@ -141,5 +165,5 @@ onmessage = async ({ data }) => {
   }
   pixels = null;
   data.frame.close();
-  postMessage({ image, world, level, view, taken: data.taken, aspect: width / Math.max(1, height), cost: performance.now() - began }, view ? [view.pixels.buffer] : []);
+  postMessage({ image, world, level, view, upturn: !!data.upturn, taken: data.taken, aspect: width / Math.max(1, height), cost: performance.now() - began }, view ? [view.pixels.buffer] : []);
 };

@@ -256,6 +256,7 @@
     if (eye.worker) return;
     eye.ready = eye.busy = false;
     eye.seen = -1;
+    eye.here = here;
     const lost = () => { // the files did not load, or this browser cannot run them
       if (eye.worker) eye.worker.terminate();
       eye.worker = null;
@@ -274,7 +275,7 @@
       if (running && stream) digest(data);
     };
     eye.worker.onerror = lost;
-    eye.worker.postMessage({ load: true });
+    eye.worker.postMessage({ load: true, gpu: here });
   }
 
   /** Nobody touches the screen while playing with the hand, and a phone would switch it off. */
@@ -291,11 +292,13 @@
   /** Gives the newest camera picture to a worker that has nothing to do. */
   function look(eye, now) {
     if (!eye.ready || eye.busy || video.currentTime === eye.seen) return false;
+    if (eye.here && now - (eye.sentAt || 0) < 1 / 15) return false; // in the page itself, fewer pictures leave the game its frame rate
+    eye.sentAt = now;
     eye.busy = true;
     eye.seen = video.currentTime;
     const send = (frame) => {
       if (!eye.worker) { frame.close(); return; }
-      eye.worker.postMessage({ frame, view: VIEW_WIDTH, taken: now, stamp: (stamp = Math.max(stamp + 1, Math.round(now * 1000))) }, [frame]);
+      eye.worker.postMessage({ frame, upturn, view: VIEW_WIDTH, taken: now, stamp: (stamp = Math.max(stamp + 1, Math.round(now * 1000))) }, [frame]);
     };
     const skip = () => { eye.busy = false; };
     try { // a video frame can be read without the graphics card; other browsers get a small copy
@@ -329,6 +332,8 @@
   }
 
   function close() {
+    upturn = false; // another camera may be the right way up
+    upsideDown = 0;
     if (stream) stream.getTracks().forEach((t) => t.stop());
     stream = null;
     video.srcObject = null;
@@ -367,6 +372,22 @@
     else if (now - handsAt > 0.5 && video.currentTime !== shown) { shown = video.currentTime; draw(now); } // the tracking is still starting
   }
 
+  /** Whatever the camera, the phone or the browser does, a hand held up has its wrist below its knuckles. Seen upside down for
+   * about a second, the picture is turned over from then on, and turned back the same way. */
+  let upturn = false, upsideDown = 0;
+  function turnOver(hand) {
+    if (!hand || sling.locked) return; // pulling back, the hand points at the camera and its shape says little
+    const up = hand[0][1] - hand[9][1], across = Math.abs(hand[0][0] - hand[9][0]); // wrist to the middle knuckle; y grows downwards
+    const knuckles = Math.hypot(hand[5][0] - hand[17][0], hand[5][1] - hand[17][1]);
+    if (up < 0 && -up > 1.5 * across && -up > 0.7 * knuckles) upsideDown++; // a hand seen flat, not one pointing at the camera
+    else if (up > 0) upsideDown = Math.max(0, upsideDown - 3);
+    if (upsideDown < 25) return;
+    upturn = !upturn;
+    upsideDown = 0;
+    trail = [];
+    sling.unlock();
+  }
+
   function digest(data) {
     if (data.taken <= last) return; // overtaken by the other worker
     const dt = clamp(data.taken - last, 0.001, 0.2);
@@ -376,6 +397,7 @@
     view = data.view;
     hands = { image: data.image, world: data.world };
     handsAt = data.taken;
+    if (data.upturn === upturn) turnOver(data.image[0]);
     const out = sling.update(hands, data.aspect, data.taken, dt);
     push(Object.assign({}, out, { status: light < 0.025 ? "dark" : "ok", fps: Math.round(fps) }));
     if (out.tracked && sling.palm) trail.push([data.taken, sling.palm[0], sling.palm[1]]);
