@@ -45,7 +45,7 @@ public class AutoQuality : MonoBehaviour
         rp.shadowDistance = 50f;
         LighterGlow();
         SceneManager.sceneLoaded += (_, _) => LighterGlow();
-        if (phone) least = 0.7f;
+        if (phone) least = Mathf.Clamp(410f / Mathf.Max(1, Mathf.Min(Screen.width, Screen.height)), 0.45f, 1f); // never fewer than 410 rows of pixels: a phone's small screen shows every missing one
         rp.renderScale = Mathf.Clamp(Mathf.Sqrt(1600f * 900f / Mathf.Max(1, Screen.width * Screen.height)), least, 1f); // a strong card climbs from here
         if (phone)
         {

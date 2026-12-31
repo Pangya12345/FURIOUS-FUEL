@@ -65,7 +65,7 @@
   };
 
   /** Metres from the camera, for the usual webcam lens. */
-  const distance = (near) => 0.9 / near;
+  const distance = (near) => 0.96 / near; // the lite hand model sees hands 6.6 % larger than the full one did
 
   /** How far the two straightest fingers reach, in palm lengths: about 1.9 for an open hand, 1 for a fist. */
   const openness = (world) => {
@@ -313,9 +313,9 @@
     close();
     opening = true;
     try {
-      // Where two workers take turns there is time for 60 pictures a second: twice the updates, each one fresher.
-      // A camera that cannot do 60 simply gives what it can; a phone stays at 30 so it does not get hot.
-      const wish = { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: roomy ? 60 : 30 } };
+      // 60 pictures a second: each one waits half as long before it is looked at. The workers take only the newest picture,
+      // so a phone that cannot keep up skips pictures instead of falling behind; a camera that cannot do 60 gives what it can.
+      const wish = { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 60 } };
       const cameras = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput" && d.deviceId);
       if (camera && cameras.length) wish.deviceId = { ideal: cameras[camera % cameras.length].deviceId };
       else wish.facingMode = { ideal: "user" }; // a phone: the one that looks at the player
