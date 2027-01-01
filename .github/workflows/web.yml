@@ -8,7 +8,7 @@ name: Web version
 
 on:
   push:
-    branches: [main, furious-fuel]
+    branches: [main] # only main: a push to the old furious-fuel branch used to put its older game on the web
     paths: ["Assets/**", "Packages/**", "ProjectSettings/**", ".github/workflows/web.yml"]
   workflow_dispatch:
 

@@ -1,0 +1,11 @@
+# GitHub suggests updates for the tools the web build uses (the actions in .github/workflows), as pull requests to
+# check and merge. They are pinned to exact versions, so nothing changes by itself; this keeps them from going stale.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
