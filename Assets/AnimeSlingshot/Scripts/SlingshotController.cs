@@ -265,7 +265,7 @@ public class SlingshotController : MonoBehaviour
 
         if (state != State.Ended && GameHUD.Instance.StageClear && (clearFor += Time.unscaledDeltaTime) > 1.2f) EndStage(); // after the slow motion
         bool ready = state == State.Ready;
-        float k = 1 - Mathf.Exp(-18f * Time.unscaledDeltaTime);
+        float k = 1 - Mathf.Exp(-(webcam ? 34f : 18f) * Time.unscaledDeltaTime); // the page has smoothed the hand already: only glide between its pictures
         aim = Vector2.Lerp(aim, targetAim, k);
         pull = Mathf.Lerp(pull, ready && holding ? targetPull : 0f, k);
         aimTarget = Vector3.Lerp(aimTarget, PointOnFort(aim), 1 - Mathf.Exp(-26f * Time.unscaledDeltaTime));

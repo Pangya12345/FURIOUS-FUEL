@@ -12,7 +12,10 @@
   const LOST_GRACE = 0.4, LOCKED_GRACE = 1.2; // seconds the hand may be missing; longer once the target is locked
   const READY_PULL = 0.62;  // the gold mark on the game's power gauge: from here on the bird reaches the target
   const PHONE = !!window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
-  const FULL_PULL = PHONE ? 0.22 : 0.34; // metres from where the target was locked, away from the screen, for full power; a phone is held closer
+  // Full power when the fist has come this much further from the camera than where the target was locked: 0.45 means from
+  // 60 cm to 87 cm, or from 30 cm to 43.5 cm. A share of the distance, not metres, so every lens gives the same feel: the wide
+  // camera of a phone or an iPad made the hand look further away than it is, and full power came after a much shorter pull.
+  const FULL_PULL = 0.45;
   const MIN_PULL = 0.15;    // less than this is not a shot: opening the hand then only unlocks the target
   const BEFORE_FIST = 0.22; // seconds closing or opening the hand takes, which also moves it: look back that far
   const AHEAD = 0.045;      // seconds the aim runs ahead, to make up for the time a picture takes
@@ -82,8 +85,8 @@
       this.reach = null;    // how far the palm travels from there to the edge of the aiming area
       this.lastSeen = -99;
       this.steadySince = null;
-      this.aimX = new OneEuro(1.5, 3.5);
-      this.aimY = new OneEuro(1.5, 3.5);
+      this.aimX = new OneEuro(2, 3.5); // the smaller aiming area magnifies the hand's tremble, so still hands stay still
+      this.aimY = new OneEuro(2, 3.5);
       this.far = new OneEuro(2, 6);
       this.out = { aim_x: 0, aim_y: 0, pull_strength: 0, is_pinched: false, tracked: false, style: "", ready: false, hint: "" };
       this.forget();
@@ -153,7 +156,7 @@
         return;
       }
       if (this.locked) {
-        if (open < (FIST + OPEN) / 2) o.pull_strength = this.power(metres - this.from); // half open: about to fire, so leave the power alone
+        if (open < (FIST + OPEN) / 2) o.pull_strength = this.power(metres / this.from - 1); // half open: about to fire, so leave the power alone
       } else if (!closed) {
         this.setAim(this.palm, palmSize(hand, aspect), aspect, dt);
         o.pull_strength = 0;
@@ -162,7 +165,7 @@
       if (this.recent.length > 40) this.recent.shift();
     }
 
-    power(metres) { return clamp((metres / FULL_PULL - 0.05) / 0.95, 0, 1); }
+    power(further) { return clamp((further / FULL_PULL - 0.05) / 0.95, 0, 1); }
 
     /** Is this the right position to shoot? Says so, or names the next step. */
     judge() {
@@ -181,7 +184,9 @@
     }
 
     setAim(at, palm, aspect, dt) {
-      const height = clamp(palm * 1.3, 0.14, 0.28), wanted = [height / aspect * 1.25, height];
+      // From the middle to the edge of the aim is 0.8 palm lengths (at most 18 % of the picture): the whole fort is within a
+      // hand's width or so of movement, on every device, as the palm's size in the picture follows its distance and the lens.
+      const height = clamp(palm * 0.8, 0.09, 0.18), wanted = [height / aspect * 1.25, height];
       this.reach = this.reach ? this.reach.map((r, i) => r + 0.05 * (wanted[i] - r)) : wanted;
       const c = this.center();
       this.out.aim_x = this.lead(this.aimX, (at[0] - c[0]) / this.reach[0], dt);

@@ -81,7 +81,7 @@ KNUCKLES, TIPS, MIDDLE_KNUCKLE = (5, 9, 13, 17), (8, 12, 16, 20), 9
 FIST, OPEN = 1.28, 1.5                # see openness(); in between, the hand keeps its last state
 LOST_GRACE, LOCKED_GRACE = 0.4, 1.2   # seconds the hand may be missing; longer once the target is locked
 READY_PULL = 0.62                     # the gold mark on the game's power gauge: from here on the bird reaches the target
-FULL_PULL = 0.34                      # metres from where the target was locked, away from the screen, for full power
+FULL_PULL = 0.45                      # full power this much further from the camera than at the lock (60 cm -> 87 cm): a share, so any lens feels the same
 MIN_PULL = 0.15                       # less than this is not a shot: opening the hand then only unlocks the target
 BEFORE_FIST = 0.22                    # seconds closing or opening the hand takes, which also moves it: look back that far
 AHEAD = 0.045                         # seconds the aim runs ahead, to make up for the time a picture takes
@@ -226,7 +226,7 @@ class Sling:
         self.reach = None     # how far the palm travels from there to the edge of the aiming area
         self.last_seen = -99.0
         self.steady_since = None
-        self.aim_filters = OneEuro(1.5, 3.5), OneEuro(1.5, 3.5)
+        self.aim_filters = OneEuro(2.0, 3.5), OneEuro(2.0, 3.5)  # the small aiming area magnifies tremble
         self.far_filter = OneEuro(2.0, 6.0)
         self.trail = deque()  # the line of movement: (time, x, y)
         self.out = dict(aim_x=0.0, aim_y=0.0, pull_strength=0.0, is_pinched=False, tracked=False, style="", ready=False, hint="")
@@ -296,15 +296,15 @@ class Sling:
             return
         if self.locked:
             if opened < (FIST + OPEN) / 2:  # half open: about to fire, so leave the power alone
-                o["pull_strength"] = self._power(metres - self.start)
+                o["pull_strength"] = self._power(metres / self.start - 1)
         elif not closed:
             self._set_aim(self.palm, palm_size(hand, scale), scale, dt)
             o["pull_strength"] = 0.0
         self.recent.append((now, o["aim_x"], o["aim_y"], metres, o["pull_strength"]))
 
     @staticmethod
-    def _power(metres: float) -> float:
-        return clamp((metres / FULL_PULL - 0.05) / 0.95, 0, 1)
+    def _power(further: float) -> float:
+        return clamp((further / FULL_PULL - 0.05) / 0.95, 0, 1)
 
     def _judge(self) -> None:
         """Is this the right position to shoot? Says so, or names the next step."""
@@ -326,7 +326,7 @@ class Sling:
         return np.clip(np.array([0.5, 0.5]) if self.middle is None else self.middle, self.reach + 0.03, 0.97 - self.reach)
 
     def _set_aim(self, at: np.ndarray, palm: float, scale: np.ndarray, dt: float) -> None:
-        height = clamp(palm * 1.3, 0.14, 0.28)
+        height = clamp(palm * 0.8, 0.09, 0.18)  # middle to edge of the aim: 0.8 palm lengths, a hand's width or so of movement
         reach = np.array([height / scale[0] * 1.25, height])
         self.reach = reach if self.reach is None else self.reach + 0.05 * (reach - self.reach)
         raw = (at - self.aim_center()) / self.reach
