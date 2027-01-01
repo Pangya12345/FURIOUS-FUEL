@@ -41,7 +41,7 @@ public class GameHUD : MonoBehaviour
         bannerText.gameObject.SetActive(false);
         tapText.gameObject.SetActive(false);
         RefreshLabels();
-        Localizer.Limit(hintText, 1500);
+        hintText.horizontalOverflow = HorizontalWrapMode.Wrap; // see FitHint()
         Loc.Changed += OnLanguage;
         if (!Device.Touch) return;
         GetComponent<CanvasScaler>().referenceResolution = new Vector2(1600, 960); // everything an eighth larger on a small screen; any larger and the title buttons ran off the bottom
@@ -226,8 +226,24 @@ public class GameHUD : MonoBehaviour
         shadow.effectDistance = new Vector2(width * 1.2f, -width * 1.6f);
     }
 
+    float hintLaidOut;
+    CameraPanel cameraPanel;
+
+    /// <summary>The hint under the top buttons wraps within the room left of the camera panel, on any screen shape: a long
+    /// line used to run under the panel, and a narrow screen such as an iPad's has less room than a wide one.</summary>
+    void FitHint()
+    {
+        float canvasWidth = ((RectTransform)transform).rect.width;
+        if (Mathf.Approximately(canvasWidth, hintLaidOut)) return;
+        hintLaidOut = canvasWidth;
+        if (!cameraPanel) cameraPanel = FindAnyObjectByType<CameraPanel>(FindObjectsInactive.Include);
+        float panel = cameraPanel ? ((RectTransform)cameraPanel.transform).rect.width + 40 : 470; // its width, its margin and a gap
+        hintText.rectTransform.sizeDelta = new Vector2(Mathf.Max(600, 2 * (canvasWidth / 2 - panel)), hintText.rectTransform.sizeDelta.y);
+    }
+
     void LateUpdate()
     {
+        FitHint();
         shownScore = Mathf.Lerp(shownScore, score, 1 - Mathf.Exp(-9f * Time.unscaledDeltaTime));
         if (score - shownScore < 1f) shownScore = score;
         int showing = Mathf.RoundToInt(shownScore);

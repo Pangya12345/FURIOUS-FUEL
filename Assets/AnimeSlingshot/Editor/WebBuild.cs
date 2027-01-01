@@ -38,7 +38,7 @@ public static class WebBuild
         PlayerSettings.meshDeformation = MeshDeformation.GPU; // the batched way needs a feature browsers lack, and would fall back to the processor
 
         int[] shadows = SoftShadows(null);
-        ScriptableRendererFeature[] shading = ContactShading();
+        List<(UniversalRendererData data, int at, ScriptableRendererFeature feature, long id)> shading = ContactShading();
 
         BuildReport report;
         Dictionary<string, byte[]> levels;
@@ -60,7 +60,7 @@ public static class WebBuild
             MeshShipping.Restore();
             PlayerSettings.meshDeformation = deformation;
             SoftShadows(shadows);
-            foreach (ScriptableRendererFeature feature in shading) { feature.SetActive(true); EditorUtility.SetDirty(feature); }
+            PutBack(shading);
             AssetDatabase.SaveAssets();
         }
         bool good = report.summary.result == BuildResult.Succeeded;
@@ -92,14 +92,48 @@ public static class WebBuild
         return before;
     }
 
-    /// <summary>Switches off the soft contact shading, which costs browsers more than anything else. Returns what was switched off.</summary>
-    static ScriptableRendererFeature[] ContactShading()
+    /// <summary>Takes the soft contact shading, which costs browsers more than anything else, out of the renderers for the build.
+    /// Only switching it off was not enough: the build then leaves out its shaders, yet the game still set it up and reported
+    /// an error in every browser. Returns what was taken out, for PutBack.</summary>
+    public static List<(UniversalRendererData data, int at, ScriptableRendererFeature feature, long id)> ContactShading()
     {
-        var off = AssetDatabase.FindAssets("t:UniversalRendererData").Select(g => AssetDatabase.LoadAssetAtPath<UniversalRendererData>(AssetDatabase.GUIDToAssetPath(g)))
-            .SelectMany(d => d.rendererFeatures).Where(f => f && f.isActive && f.name == "ScreenSpaceAmbientOcclusion").ToArray();
-        foreach (ScriptableRendererFeature feature in off) { feature.SetActive(false); EditorUtility.SetDirty(feature); }
+        var taken = new List<(UniversalRendererData, int, ScriptableRendererFeature, long)>();
+        foreach (string guid in AssetDatabase.FindAssets("t:UniversalRendererData"))
+        {
+            var data = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(AssetDatabase.GUIDToAssetPath(guid));
+            var so = new SerializedObject(data);
+            SerializedProperty features = so.FindProperty("m_RendererFeatures"), map = so.FindProperty("m_RendererFeatureMap");
+            for (int i = features.arraySize - 1; i >= 0; i--)
+            {
+                var feature = features.GetArrayElementAtIndex(i).objectReferenceValue as ScriptableRendererFeature;
+                if (!feature || feature.name != "ScreenSpaceAmbientOcclusion") continue;
+                taken.Add((data, i, feature, map.GetArrayElementAtIndex(i).longValue));
+                features.GetArrayElementAtIndex(i).objectReferenceValue = null;
+                features.DeleteArrayElementAtIndex(i);
+                map.DeleteArrayElementAtIndex(i);
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
+            data.SetDirty();
+        }
         AssetDatabase.SaveAssets();
-        return off;
+        return taken;
+    }
+
+    /// <summary>Puts back what ContactShading took out, where it was.</summary>
+    public static void PutBack(List<(UniversalRendererData data, int at, ScriptableRendererFeature feature, long id)> taken)
+    {
+        for (int k = taken.Count - 1; k >= 0; k--) // the reverse of the order they were taken in, so every place is right
+        {
+            var (data, at, feature, id) = taken[k];
+            var so = new SerializedObject(data);
+            SerializedProperty features = so.FindProperty("m_RendererFeatures"), map = so.FindProperty("m_RendererFeatureMap");
+            features.InsertArrayElementAtIndex(at);
+            features.GetArrayElementAtIndex(at).objectReferenceValue = feature;
+            map.InsertArrayElementAtIndex(at);
+            map.GetArrayElementAtIndex(at).longValue = id;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            data.SetDirty();
+        }
     }
 
     /// <summary>The level photos, medals and portraits take most of the picture data; only the web version squeezes them.</summary>
